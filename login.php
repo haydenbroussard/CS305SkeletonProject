@@ -1,17 +1,14 @@
 <?php
-/**
- * login.php - Login page + authentication logic
- * The form posts back to this same file (POST).
- */
+
 session_start();
 
-// If already logged in, skip the login page
+// Check if user is already logged in, redirect to dashboard
 if (isset($_SESSION['username'])) {
     header("Location: dashboard.php");
     exit();
 }
 
-// Database settings (XAMPP defaults: user "root", empty password)
+//DB Settings
 $db_host = "localhost";
 $db_user = "root";
 $db_pass = "";
@@ -20,28 +17,28 @@ $db_name = "user_auth";
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // 1. Get username and password from the form
+    // 1. Get username and password from $_POST
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // 2. Connect to the database
+    // 2. Connect to DB (mysqli_connect)
     $conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
     if (!$conn) {
         $error = "Could not connect to the database. Is MySQL running in XAMPP?";
     } else {
-        // 3. Prepared statement (protects against SQL injection)
+        // 3. Prepare a query to select user by username
         $stmt = mysqli_prepare($conn, "SELECT password_hash FROM users WHERE username = ?");
         mysqli_stmt_bind_param($stmt, "s", $username);
 
-        // 4. Execute and get the result
+        // 4. Execute query and get result
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
 
-        // 5. If the user exists, fetch the stored hash
+        // 5. If user exists, get the stored password_hash
         if ($row = mysqli_fetch_assoc($result)) {
-            // 6. Compare the typed password with the stored hash
+            // 6. Use password_verify() to check if submitted password matches the hash
             if (password_verify($password, $row['password_hash'])) {
-                // 7. Success: start session and redirect
+                // 7. If it matches: 
                 session_regenerate_id(true);
                 $_SESSION['username'] = $username;
                 mysqli_stmt_close($stmt);
@@ -51,7 +48,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
 
-        // 8. Wrong username or password (same message for both, on purpose)
+        // 8. Else, set $error = "Invalid username or password.";
         if ($error === "") {
             $error = "Invalid username or password.";
         }
